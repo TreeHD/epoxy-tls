@@ -1,3 +1,5 @@
+# Docker Compose v2.23.1+ (inline configs).
+# Default: external authentication via Cloudflare Access; localhost only.
 services:
   wisp:
     image: ghcr.io/treehd/epoxy-tls:latest
@@ -5,8 +7,12 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:4000:4000"
-    volumes:
-      - ./docker/config.toml:/etc/epoxy/config.toml:ro
+    configs:
+      - source: wisp_config
+        target: /etc/epoxy/config.toml
+    # For native Ed25519 authentication, uncomment this mount:
+    # volumes:
+    #   - ./keys:/etc/epoxy/keys:ro
     mem_limit: 256m
     cpus: 1.0
     read_only: true
@@ -14,3 +20,62 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+
+  # Optional Cloudflare Tunnel: docker compose --profile tunnel up -d
+  # Configure public hostname -> http://wisp:4000 and Access policy in dashboard.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+configs:
+  wisp_config:
+    content: |
+      [server]
+      bind = ["tcp", "0.0.0.0:4000"]
+      log_level = "info"
+      resolve_ipv6 = true
+
+      [wisp]
+      prefix = "/wisp"
+      wisp_v2 = true
+      allow_wsproxy = false
+      extensions = ["udp", "motd"]
+
+      # AUTH A: external authentication (default).
+      # Leave auth_extension unset. Protect ingress with Cloudflare Access
+      # or an authenticating reverse proxy. Do not expose an open proxy.
+      # Access supports identity login or service tokens at the HTTP upgrade;
+      # browser WebSocket API cannot set arbitrary Authorization headers.
+
+      # AUTH B: Wisp V2 username/password (uncomment both lines).
+      # Use a compatible client and WSS; replace example credentials.
+      # auth_extension = "password"
+      # password_extension_required = true
+      # password_extension_users = { alice = "REPLACE_WITH_LONG_RANDOM_PASSWORD" }
+
+      # AUTH C: Wisp V2 Ed25519 public-key authentication (alternative to B).
+      # Generate locally: openssl genpkey -algorithm ED25519 -out client.key
+      # Export public key: openssl pkey -in client.key -pubout -out keys/client.pem
+      # Mount only public keys; keep private key on the client.
+      # auth_extension = "certificate"
+      # certificate_extension_required = true
+      # certificate_extension_keys = ["/etc/epoxy/keys/client.pem"]
+
+      # AUTH D: no authentication (local testing only).
+      # Same configuration as A, without external access. Keep localhost binding.
+      # Never enable both native auth modes simultaneously.
+
+      [stream]
+      allow_udp = true
+      allow_wsproxy_udp = false
+      allow_direct_ip = true
+      allow_loopback = false
+      allow_multicast = false
+      allow_non_global = false
+      allow_global = true
+      block_ports = []
+      allow_ports = []
