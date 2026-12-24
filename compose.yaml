@@ -1,0 +1,16 @@
+services:
+  wisp:
+    image: ghcr.io/treehd/epoxy-tls:latest
+    container_name: epoxy-wisp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./docker/config.toml:/etc/epoxy/config.toml:ro
+    mem_limit: 256m
+    cpus: 1.0
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
