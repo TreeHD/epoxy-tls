@@ -1,12 +1,6 @@
 target
-.gitignore
 .github
 client-showcase
-client
-simple-wisp-client
-*.svg
-*.md
 **/node_modules
 **/dist
-# server/build.rs uses Git metadata for embedded version details.
-!.git
+# Keep all Cargo workspace members and Git metadata for server/build.rs.

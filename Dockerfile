@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates libssl3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=builder /src/target/release/epoxy-server /usr/local/bin/epoxy-server
-RUN mkdir -p /etc/epoxy && chown 65534:65534 /etc/epoxy
+COPY docker/config.toml /etc/epoxy/config.toml
 USER 65534:65534
 EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/epoxy-server"]

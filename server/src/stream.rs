@@ -73,7 +73,9 @@ fn ipv4_is_global(addr: Ipv4Addr) -> bool {
 }
 fn ipv6_is_global(addr: Ipv6Addr) -> bool {
 	!(
-		addr.is_unspecified()
+		// Only globally routed unicast space; exclude local and translation prefixes.
+		(addr.segments()[0] & 0xe000) != 0x2000
+			|| addr.is_unspecified()
             || addr.is_loopback()
             // IPv4-mapped Address (`::ffff:0:0/96`)
             || matches!(addr.segments(), [0, 0, 0, 0, 0, 0xffff, _, _])
@@ -101,8 +103,8 @@ fn ipv6_is_global(addr: Ipv6Addr) -> bool {
             || matches!(addr.segments(), [0x2002, _, _, _, _, _, _, _])
             || ((addr.segments()[0] == 0x2001) && (addr.segments()[1] == 0xdb8)) // || addr.is_documentation()
             || (addr.segments()[0] & 0xfe00) == 0xfc00 // addr.is_unique_local()
-            || (addr.segments()[0] & 0xfe00) == 0xfc00
-		// || addr.is_unicast_link_local()
+            || addr.is_unicast_link_local()
+            || (addr.segments()[0] == 0x3fff && (addr.segments()[1] & 0xf000) == 0) // documentation
 	)
 }
 fn is_global(addr: IpAddr) -> bool {
